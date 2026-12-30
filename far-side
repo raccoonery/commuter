@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# far-side: the right-hand laptop's end. The left-hand one runs this over ssh and talks to it. Add --bare for no window.
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+cd "$(dirname "$(readlink -f "$0")")" && exec /usr/bin/python3 commuter.py --far "$@"
