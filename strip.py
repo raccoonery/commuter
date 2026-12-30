@@ -18,16 +18,18 @@ from gi.repository import Gdk, GdkPixbuf, GdkX11, GLib, Gtk
 
 class Strip:
     def __init__(self, height=200):
-        d = Gdk.Display.get_default(); self.area = (d.get_primary_monitor() or d.get_monitor(0)).get_geometry(); self.w, self.h = self.area.width, height
+        d = Gdk.Display.get_default(); self.area = (d.get_primary_monitor() or d.get_monitor(0)).get_workarea(); self.w, self.h = self.area.width, height
         self.win = Gtk.Window(type=Gtk.WindowType.POPUP); self.win.set_visual(self.win.get_screen().get_rgba_visual()); self.win.set_accept_focus(False)
         css = Gtk.CssProvider(); css.load_from_data(b"window, fixed { background: transparent; }")
         Gtk.StyleContext.add_provider_for_screen(self.win.get_screen(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.stage, self.pic = Gtk.Fixed(), Gtk.Image(); self.stage.put(self.pic, 0, 0); self.win.add(self.stage)
         self.stage.set_size_request(self.w, height); self.win.set_default_size(self.w, height); self.win.move(self.area.x, self.area.y + self.area.height - height); self.win.show_all(); self._let_clicks_through()
     def _let_clicks_through(self):
-        x, f = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXfixes.so.3"); x.XOpenDisplay.restype = ctypes.c_void_p; dpy = ctypes.c_void_p(x.XOpenDisplay(None))
-        f.XFixesCreateRegion.restype = ctypes.c_ulong; nothing = ctypes.c_ulong(f.XFixesCreateRegion(dpy, None, 0))
-        f.XFixesSetWindowShapeRegion(dpy, ctypes.c_ulong(self.win.get_window().get_xid()), 2, 0, 0, nothing); x.XSync(dpy, 0)
+        # Ask GTK, not X. Told directly, X forgets: GTK puts its own shape back a moment after the window appears, and then
+        # he's solid and nobody can click their dock (30 December 2026, the Monkey, who could not click the dock).
+        gtk, cr = ctypes.CDLL("libgtk-3.so.0"), ctypes.CDLL("libcairo.so.2"); cr.cairo_region_create.restype = ctypes.c_void_p
+        nothing = ctypes.c_void_p(cr.cairo_region_create()); gtk.gtk_widget_input_shape_combine_region.argtypes = [ctypes.c_void_p, ctypes.c_void_p]; gtk.gtk_widget_input_shape_combine_region.restype = None
+        gtk.gtk_widget_input_shape_combine_region(ctypes.c_void_p(hash(self.win)), nothing); cr.cairo_region_destroy(nothing)
     def show(self, surface, x, y):
         surface.flush(); w, h, s = surface.get_width(), surface.get_height(), surface.get_stride(); b = bytearray(surface.get_data())
         for i in range(0, len(b), 4):                 # cairo keeps premultiplied BGRA, a pixbuf wants plain RGBA
