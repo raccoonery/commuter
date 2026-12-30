@@ -64,6 +64,9 @@ That's the entire protocol:
 
 `python3 commuter.py --test` sends him across forty times without opening a window and stops if there are ever two of him, or none.
 
+`python3 test_clicks.py` walks an invisible square across the screen for three seconds and asks the X server whether there's anything
+there to click on. There wasn't a test for that at first, and for his first couple of hours he was solid and sat on the dock.
+
 We've run it between Ubuntu 24.04 on X11 (left) and Ubuntu 26.10 on Wayland (right). The version without a window uses X11 or
 Xwayland. Other desktops: we don't know, tell us.
 
