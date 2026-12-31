@@ -18,12 +18,22 @@ from gi.repository import Gdk, GdkPixbuf, GdkX11, GLib, Gtk
 
 class Strip:
     def __init__(self, height=200):
-        d = Gdk.Display.get_default(); self.area = (d.get_primary_monitor() or d.get_monitor(0)).get_workarea(); self.w, self.h = self.area.width, height
+        self.area, self.h = self._floor(), height; self.w = self.area.width
         self.win = Gtk.Window(type=Gtk.WindowType.POPUP); self.win.set_visual(self.win.get_screen().get_rgba_visual()); self.win.set_accept_focus(False)
         css = Gtk.CssProvider(); css.load_from_data(b"window, fixed { background: transparent; }")
         Gtk.StyleContext.add_provider_for_screen(self.win.get_screen(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.stage, self.pic = Gtk.Fixed(), Gtk.Image(); self.stage.put(self.pic, 0, 0); self.win.add(self.stage)
         self.stage.set_size_request(self.w, height); self.win.set_default_size(self.w, height); self.win.move(self.area.x, self.area.y + self.area.height - height); self.win.show_all(); self._let_clicks_through()
+    def _floor(self): d = Gdk.Display.get_default(); return (d.get_primary_monitor() or d.get_monitor(0)).get_workarea()
+    def settle(self):
+        # Keep asking where the floor is. The first window after a login can start before Xwayland knows the screen's scale, and then
+        # it's twice too wide and half off the bottom (30 December 2026: all anybody could see was his ears). Also for turning a tablet.
+        a, b = self._floor(), self.area
+        if (a.x, a.y, a.width, a.height) != (b.x, b.y, b.width, b.height): self.area, self.w = a, a.width; self.stage.set_size_request(self.w, self.h)
+        at = (a.x, a.y + a.height - self.h)
+        if tuple(self.win.get_size()) != (self.w, self.h): self.win.resize(self.w, self.h)
+        if tuple(self.win.get_position()) != at: self.win.move(*at)
+        return True
     def _let_clicks_through(self):
         # Ask GTK, not X. Told directly, X forgets: GTK puts its own shape back a moment after the window appears, and then
         # he's solid and nobody can click their dock (30 December 2026, the Monkey, who could not click the dock).
@@ -46,7 +56,7 @@ class Strip:
         def go():
             if tick() is False: Gtk.main_quit(); return False
             return True
-        GLib.timeout_add(1000 // fps, go); Gtk.main(); self.win.destroy()
+        GLib.timeout_add_seconds(1, self.settle); GLib.timeout_add(1000 // fps, go); Gtk.main(); self.win.destroy()
 
 if __name__ == "__main__":                            # a raccoon crosses, left to right, for show
     import cairo

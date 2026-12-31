@@ -30,6 +30,7 @@ def run(side, rd):
         GLib.idle_add(setattr, side, "alone", True)
     threading.Thread(target=listen, daemon=True).start()
     def tick():
+        home.W = strip.w                                       # the screen can change size under him
         now = time.monotonic(); side.step(min(.1, now - last[0])); last[0] = now
         if side.x is None:
             if there[0]: strip.hide(); there[0] = False
